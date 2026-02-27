@@ -1,24 +1,81 @@
-### Hi there 👋
+# Payment Gateway Aggregator (Laravel-style, PHP 8.2+)
 
- [![General badge](https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&?logo=#0A66C2?logoColor=violet
-)](https://www.linkedin.com/in/abbas-momeni/)
+> هدف: مدیریت چند درگاه پرداخت با مسیریابی هوشمند، failover، circuit breaker، idempotency، refund امن و گزارش‌گیری.
 
+## Gateways & Limits
 
-![](https://hit.yhype.me/github/profile?label=Profile+views?user_id=10767713&color=ff69b4)
+- Gateway A: `50,000 <= amount < 500,000` IRT
+- Gateway B: `500,000 <= amount < 5,000,000` IRT
+- Gateway C: `5,000,000 <= amount < 100,000,000` IRT
+- زیر `50,000` IRT مجاز نیست.
 
-![](https://komarev.com/ghpvc/?username=abbasfisal)
+## Core Behaviors
 
-<!--
-**abbasfisal/abbasfisal** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+1. **Smart Routing**
+   - انتخاب خودکار درگاه بر اساس مبلغ
+   - Failover بین درگاه‌های واجد شرایط
+   - Circuit Breaker:
+     - 3 خطای متوالی => غیرفعال 5 دقیقه
+     - اگر 15 دقیقه غیرفعال بماند => قابلیت Alert
 
-Here are some ideas to get you started:
+2. **Transaction Management**
+   - وضعیت‌ها: `initiated -> pending -> success/failed -> refunded`
+   - Verification از callback
+   - Idempotency با `idempotency_key`
 
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
+3. **Refund**
+   - full / partial
+   - فقط روی تراکنش موفق تا 72 ساعت
+   - مجموع refund از مبلغ اصلی بیشتر نشود
+   - قفل همزمانی (`withLock`) برای جلوگیری از race condition
+
+4. **Reporting**
+   - خلاصه تراکنش بر اساس gateway و status
+   - Success rate هر gateway
+
+## Simple Architecture Diagram
+
+```mermaid
+flowchart LR
+  API[API / Controller Layer] --> TS[TransactionService]
+  API --> RS[RefundService]
+  API --> RPS[ReportingService]
+  TS --> PGM[PaymentGatewayManager]
+  RS --> PGM
+  PGM --> CB[CircuitBreakerService]
+  PGM --> GA[GatewayA Mock]
+  PGM --> GB[GatewayB Mock]
+  PGM --> GC[GatewayC Mock]
+  TS --> TR[(TransactionRepository)]
+  RS --> TR
+  TS --> LOG[Structured TransactionLogger]
+  RS --> LOG
+```
+
+## Folder Structure
+
+```text
+app/
+  Contracts/
+  DTOs/
+  Enums/
+  Exceptions/
+  Logging/
+  Services/
+    Gateways/
+tests/
+  Support/
+  run.php
+```
+
+## Run Checks
+
+```bash
+composer dump-autoload
+php tests/run.php
+```
+
+## Note about Laravel 12 runtime
+
+به‌دلیل محدودیت شبکه محیط اجرا، نصب کامل اسکلت Laravel 12 از Packagist/GitHub ممکن نبود.
+کد به‌صورت Laravel-style (namespace, service-oriented, extensible architecture) پیاده شده تا مستقیم قابل انتقال به پروژه Laravel 12 باشد.

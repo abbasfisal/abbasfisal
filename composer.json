@@ -1,0 +1,14 @@
+{
+  "name": "abbasfisal/payment-gateway-aggregator",
+  "description": "Mock payment gateway aggregator in Laravel-style architecture",
+  "type": "project",
+  "require": {
+    "php": ">=8.2"
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "app/",
+      "Tests\\": "tests/"
+    }
+  }
+}
